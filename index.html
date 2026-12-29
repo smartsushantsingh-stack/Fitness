@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#123b32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png"><title>Daily Fitness Tracker</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7f4;color:#17352d;font:16px system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:620px;margin:auto;padding:16px 14px 32px}.hero{background:#123b32;color:white;padding:21px;border-radius:20px}h1{font-size:23px;margin:0 0 5px}.muted{font-size:12px;color:#718178}.hero .muted{color:#d2e3d9}.month{margin-top:15px}input,button{font:inherit}input[type=month],input[type=number],input[type=time]{padding:10px;border:1px solid #dce7df;border-radius:10px;background:#fff;color:#17352d;width:100%}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:13px 0}.stat,.day{background:white;border:1px solid #e1eae3;border-radius:15px;padding:13px}.stat b{font-size:22px;display:block}.stat span{font-size:11px;color:#718178}.barbg{height:8px;background:#dce8e0;border-radius:20px;margin-top:12px;overflow:hidden}.bar{height:100%;background:#6ed09c;width:0}.day{margin:9px 0}.dayhead{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700}.checks{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.task{display:flex;align-items:center;gap:8px;background:#f6faf7;padding:10px;border-radius:10px;font-size:14px}.task input{width:19px;height:19px;accent-color:#167a55}.measure{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}.measure label{font-size:12px;color:#718178}.measure input{margin-top:5px}.actions{display:flex;gap:8px;margin:14px 0}.actions button{border:0;border-radius:10px;padding:10px 13px;background:#167a55;color:white}.actions .light{background:#e5eee8;color:#17352d}.note{font-size:12px;color:#718178;line-height:1.5}@media(max-width:380px){.checks,.measure{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<section class="hero"><h1>Daily Fitness Tracker</h1><div class="muted">Track your workout, protein, water and sleep every day.</div>
+<div class="month"><input id="month" type="month"></div><div class="barbg"><div class="bar" id="bar"></div></div><div class="muted" id="progress" style="margin-top:7px">0% complete</div></section>
+<div class="stats"><div class="stat"><b id="done">0</b><span>TICKS DONE</span></div><div class="stat"><b id="left">0</b><span>TICKS LEFT</span></div><div class="stat"><b id="pct">0%</b><span>MONTH COMPLETE</span></div></div>
+<div class="note">Every day has 4 check-ins. Tick each goal when completed. You can also enter your actual water, protein and sleep details.</div>
+<h3>Daily checklist</h3><div id="days"></div>
+<div class="actions"><button id="today">Go to today</button><button class="light" id="clear">Clear this month</button></div>
+<div class="note">Your data is saved in this browser on this device. Add this page to your Home Screen from your browser's Share menu for quick access.</div>
+</main>
+<script>
+const $=x=>document.getElementById(x),now=new Date(),pad=n=>String(n).padStart(2,'0');
+let month=`${now.getFullYear()}-${pad(now.getMonth()+1)}`,data={};$('month').value=month;
+const keys=['workout','proteinDone','waterDone','sleepDone'];
+function totalDays(){let [y,m]=month.split('-').map(Number);return new Date(y,m,0).getDate()}
+function load(){try{data=JSON.parse(localStorage.getItem('daily-fitness-'+month)||'{}')}catch{data={}}}
+function save(){localStorage.setItem('daily-fitness-'+month,JSON.stringify(data));stats()}
+function stats(){let total=totalDays()*4,done=0;Object.values(data).forEach(d=>keys.forEach(k=>{if(d[k])done++}));let p=Math.round(done/total*100);$('done').textContent=done;$('left').textContent=total-done;$('pct').textContent=p+'%';$('bar').style.width=p+'%';$('progress').textContent=`${done} of ${total} daily check-ins completed`}
+function render(){let root=$('days');root.innerHTML='';for(let n=1;n<=totalDays();n++){let d=data[n]||{},date=new Date(month+'-'+pad(n)),el=document.createElement('section');el.className='day';el.innerHTML=`<div class="dayhead"><span>${date.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</span><span class="muted">Day ${n}</span></div>
+<div class="checks">
+${check('workout','Workout completed',d.workout)}
+${check('proteinDone','Daily protein goal met',d.proteinDone)}
+${check('waterDone','Daily water goal met',d.waterDone)}
+${check('sleepDone','Sleep goal completed',d.sleepDone)}
+</div>
+<div class="measure">
+<label>Protein intake (grams)<input type="number" min="0" max="300" step="1" placeholder="e.g. 80" data-field="protein" value="${d.protein||''}"></label>
+<label>Water intake (litres)<input type="number" min="0" max="15" step=".1" placeholder="e.g. 3" data-field="water" value="${d.water||''}"></label>
+<label>Bedtime<input type="time" data-field="bed" value="${d.bed||''}"></label>
+<label>Wake-up time<input type="time" data-field="wake" value="${d.wake||''}"></label>
+</div>`;el.querySelectorAll('input').forEach(i=>{i.dataset.day=n;if(i.type==='checkbox')i.checked=!!d[i.dataset.key]});root.appendChild(el)}}
+function check(k,label,v){return `<label class="task"><input type="checkbox" data-key="${k}" ${v?'checked':''}>${label}</label>`}
+$('days').addEventListener('change',e=>{let i=e.target,n=i.dataset.day;if(!n)return;data[n]||={};if(i.type==='checkbox')data[n][i.dataset.key]=i.checked;else data[n][i.dataset.field]=i.value;save()});
+$('days').addEventListener('input',e=>{let i=e.target,n=i.dataset.day;if(!n||!i.dataset.field)return;data[n]||={};data[n][i.dataset.field]=i.value;save()});
+$('month').addEventListener('change',()=>{month=$('month').value;load();render();stats()});
+$('today').onclick=()=>{month=`${now.getFullYear()}-${pad(now.getMonth()+1)}`;$('month').value=month;load();render();stats();document.querySelector(`[data-day="${now.getDate()}"]`)?.closest('.day').scrollIntoView({behavior:'smooth'})};
+$('clear').onclick=()=>{if(confirm('Clear all records for this month?')){data={};save();render()}};
+load();render();stats();
+</script><script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body></html>
